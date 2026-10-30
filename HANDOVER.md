@@ -9,7 +9,7 @@ image builds inside the `espressif/idf:v5.5.3` container that
 | Machine | State |
 |---|---|
 | Omarchy (Linux desktop, `omarchy`) | Set up 2026-10-11; `scripts/check.sh` passes. |
-| petronijus-PC (Ubuntu) | Steps below — AI-handover task. |
+| petronijus-PC (Ubuntu) | Set up 2026-10-30; `scripts/check.sh` passes. |
 | MacBook | Steps below — AI-handover task. |
 | Windows | Steps below — AI-handover task. |
 
