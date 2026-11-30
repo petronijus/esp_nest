@@ -6,6 +6,16 @@ All notable changes to ESP Nest. Format follows
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-11-30
+
+### Fixed
+- LED ring driver updated to `espressif/led_strip` 3.1.1, whose WS2812 bit
+  timing meets the LED datasheet minimums (more reliable colours on the ring)
+
+### Changed
+- The README now shows the real UI: every menu page and detail screen,
+  rendered from the firmware's own UI code by the new `tools/ui-render`
+
 ## [3.1.0] - 2026-11-30
 
 ### Added
