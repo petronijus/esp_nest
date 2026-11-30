@@ -1,7 +1,8 @@
 # Handover — working on ESP Nest from another machine
 
-Since 2026-10-11 the knob runs the **ESPHome** build (branch
-`esphome-migration`, see `docs/esphome-migration-plan.md`). The native
+Since 2026-10-11 the knob runs the **ESPHome** build (see
+`docs/esphome-migration-plan.md`). All work happens on `main`, no feature
+branches. The native
 ESP-IDF toolchain is no longer needed on a dev machine: the native rollback
 image builds inside the `espressif/idf:v5.5.3` container that
 `scripts/check.sh` runs.
@@ -33,7 +34,7 @@ toolchain into `~/.cache/esphome` (a few minutes).
 
 ```bash
 cd ~/Documents/Dev/esp_nest
-git fetch && git switch esphome-migration && git pull       # until it is merged to main
+git fetch && git switch main && git pull --ff-only
 git clone git@github.com:petronijus/esp_nest-private.git private 2>/dev/null || (cd private && git pull)
 uv tool install esphome==2026.11.1       # or: uv tool upgrade --reinstall esphome==2026.11.1
 scripts/secrets-decrypt.sh               # writes esphome/secrets.yaml and secrets.defaults (gitignored)
