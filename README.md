@@ -1,15 +1,43 @@
 # ESP Nest
 
-A round smart-home controller: a rotary-encoder knob with a circular 480×480
-display that drives zigbee2mqtt lights, a fan, stereo volume and blinds over
-MQTT, with its own entities in Home Assistant.
+[![Release](https://img.shields.io/github/v/release/petronijus/esp_nest)](https://github.com/petronijus/esp_nest/releases)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.11.1-000?logo=esphome)](https://esphome.io)
+[![LVGL](https://img.shields.io/badge/LVGL-9.6-343839)](https://lvgl.io)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+A round smart-home knob for the living room. Turn it to pick a room function,
+press to dive in, turn again to set it: zigbee2mqtt lights, a fan, stereo
+volume and motorised blinds, all over MQTT, with the knob's own settings and
+diagnostics in Home Assistant.
+
+![The four menu pages: Lights, Fan, Blinds, Sound](docs/images/ui/menu.png)
+
+## What it does
+
+The circular 480×480 screen shows one of four colour-coded menu pages; the
+arc and the glow follow the knob, and a ring of 13 LEDs under the bezel
+breathes in the page colour. A short press opens the page's detail screen,
+a long press toggles the light or the fan right from the menu.
+
+| | | | |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/ui/detail-lights.png" width="200" alt="Lights detail"> | <img src="docs/images/ui/detail-fan.png" width="200" alt="Fan detail"> | <img src="docs/images/ui/detail-blinds.png" width="200" alt="Blinds detail"> | <img src="docs/images/ui/detail-sound.png" width="200" alt="Sound detail"> |
+| **Lights** — brightness 0–100 %, long press toggles | **Fan** — off / low / medium / high | **Blinds** — two groups, press switches group, turn opens / closes | **Sound** — stereo volume up / down |
+
+- **Direct MQTT, no middleman:** the knob talks to zigbee2mqtt and the other
+  devices on their own topics and stays in sync with changes made elsewhere.
+- **Home Assistant entities** over the native API: screen brightness, dim
+  level, idle timeout, LED ring, and diagnostics (WiFi, uptime, free heap,
+  [display late frames](esphome/README.md#display-late-frames-diagnostic-2026-11-30)).
+- **Idle dimming**, 300 ms crossfading page transitions with the arc
+  sweeping to the next page, encrypted OTA updates, safe mode and a
+  fallback access point.
 
 The firmware is **ESPHome** (ESP32-S3) with the `esp_nest` external
 component: ESPHome provides WiFi, the Home Assistant native API, encrypted
 OTA, safe mode and the web server; the component brings the ST7701S display
-pipeline, an LVGL 9.6 UI — four colour-coded menu pages (Lights / Fan /
-Blinds / Sound), detail screens — a WS2812 LED ring breathing in the active
-page colour, and the MQTT logic for the external devices.
+pipeline, the LVGL 9.6 UI, the LED ring and the MQTT logic for the external
+devices.
 
 > The original ESP-IDF firmware (`main/`, v2.0.1) is kept buildable as the
 > rollback image during the transition and will be removed afterwards. See
@@ -82,6 +110,17 @@ The web server (`/`, `POST /update`) is protected by HTTP basic auth
 (`esp_nest_web_*` secrets); native API and OTA are encrypted with the API
 key. The fallback access point (after 10 minutes without WiFi) has a
 password. Keep the device on a trusted/IoT VLAN anyway.
+
+### UI screenshots
+
+The images in this README are not mock-ups: [`tools/ui-render`](tools/ui-render/)
+compiles the firmware's own `nest_ui.c`, fonts and glow images against the
+same LVGL version on the build machine, drives it with a simulated clock and
+writes every screen to `docs/images/ui/`. After a visible UI change:
+
+```bash
+make -C tools/ui-render      # needs a C compiler, git and ImageMagick 7
+```
 
 ### UI assets
 
