@@ -109,9 +109,10 @@ IDF_BUILTIN_COMPONENTS = (
     "esp_driver_rmt",  # WS2812 LED ring via led_strip (nest_led_ring)
 )
 
-# The LED ring driver, pinned at the native firmware's locked version
-# (dependencies.lock).
-LED_STRIP_VERSION = "3.0.3"
+# The LED ring driver. 3.1.0 brought the WS2812 bit timing in line with the
+# datasheet minimums (T1H / T1L); the frozen native firmware stays on its
+# locked 3.0.3 (dependencies.lock).
+LED_STRIP_VERSION = "3.1.1"
 
 # LVGL is configured through its own Kconfig (the IDF component reads
 # CONFIG_LV_*); ESPHome's lvgl component is not used.
