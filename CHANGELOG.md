@@ -6,6 +6,22 @@ All notable changes to ESP Nest. Format follows
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-11-30
+
+### Added
+- Diagnostic sensor **Display Late Frames**: counts the frames since boot in
+  which the display's data stream ran late, the cause of a jumping or shifted
+  picture. Its history in Home Assistant shows when the picture misbehaved,
+  even after a reboot; the log warns for every 10-second window with late frames
+- Migration tooling: `scripts/migrate-to-esphome.sh` moves a knob from the
+  native firmware to ESPHome over the network, `scripts/rollback-to-native.sh`
+  goes back, and `scripts/mqtt-legacy-cleanup.sh` removes the native firmware's
+  old MQTT device from Home Assistant
+
+### Changed
+- Built with ESPHome 2026.11.1 (ESP-IDF 5.5.6), the version the Home Assistant
+  Device Builder now runs; the package requires at least 2026.11.1
+
 ## [3.0.0] - 2026-10-11
 
 ESP Nest now runs on ESPHome. Major bump: the firmware platform, the way it is
