@@ -46,7 +46,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && git rev-parse --show-toplevel)"
 
 # Same version as the Home Assistant Device Builder (esphome/README.md).
-ESPHOME_VERSION="2026.9.1"
+ESPHOME_VERSION="2026.11.1"
 # The native firmware's toolchain.
 IDF_IMAGE="espressif/idf:v5.5.3"
 # sha256 of the partition table generated from partitions.csv. The device

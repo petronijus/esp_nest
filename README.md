@@ -54,7 +54,7 @@ Windows — see the Linux note below).
 ## Build locally
 
 ```bash
-uv tool install esphome==2026.9.1            # same version as the Device Builder
+uv tool install esphome==2026.11.1           # same version as the Device Builder
 scripts/secrets-decrypt.sh                   # maintainer: writes esphome/secrets.yaml
 esphome compile esphome/esp-nest-dev.yaml
 esphome upload  esphome/esp-nest-dev.yaml --device <device-ip>
@@ -144,7 +144,7 @@ release preflight:
 scripts/check.sh            # all steps; or e.g. scripts/check.sh host esphome
 ```
 
-It needs ESPHome 2026.9.1, Docker or Podman, and (for the dev entry) the
+It needs ESPHome 2026.11.1, Docker or Podman, and (for the dev entry) the
 private overlay plus `esphome/secrets.yaml`; see
 [`esphome/README.md`](esphome/README.md#local-gate).
 

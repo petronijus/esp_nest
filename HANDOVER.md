@@ -21,7 +21,7 @@ Tick a machine off here (and complete its Todoist task) once
 | Tool | Why |
 |---|---|
 | git, `make` + a C compiler | clone, host tests (`test/host`) |
-| [uv](https://docs.astral.sh/uv/) → `uv tool install esphome==2026.9.1` | ESPHome, pinned to the Home Assistant Device Builder's version |
+| [uv](https://docs.astral.sh/uv/) → `uv tool install esphome==2026.11.1` | ESPHome, pinned to the Home Assistant Device Builder's version |
 | Docker or Podman | `check.sh` native step (`espressif/idf:v5.5.3`, ~1.5 GB first pull) |
 | `sops`, `age`, 1Password CLI `op` (signed in to `my`) | `scripts/secrets-decrypt.sh` (age key from 1P document "SOPS age key (dev repos)") |
 | SSH access to `petronijus/esp_nest-private` | the private overlay in `private/` |
@@ -35,7 +35,7 @@ toolchain into `~/.cache/esphome` (a few minutes).
 cd ~/Documents/Dev/esp_nest
 git fetch && git switch esphome-migration && git pull       # until it is merged to main
 git clone git@github.com:petronijus/esp_nest-private.git private 2>/dev/null || (cd private && git pull)
-uv tool install esphome==2026.9.1        # or: uv tool upgrade --reinstall esphome==2026.9.1
+uv tool install esphome==2026.11.1       # or: uv tool upgrade --reinstall esphome==2026.11.1
 scripts/secrets-decrypt.sh               # writes esphome/secrets.yaml and secrets.defaults (gitignored)
 make -C test/host run                    # "=== N test binaries, 0 failed"
 scripts/check.sh                         # "All checks passed: secrets host esphome smoke native"

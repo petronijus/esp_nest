@@ -4,7 +4,7 @@ Round smart-home controller for the living room: a rotary-encoder knob with a
 circular display that controls zigbee2mqtt lights, a fan, stereo volume and
 blinds over MQTT, with its own entities in Home Assistant.
 
-**Two builds during the transition.** The device runs **ESPHome 2026.9.1**
+**Two builds during the transition.** The device runs **ESPHome 2026.11.1**
 with the `esp_nest` external component (`esphome/`) — this is the firmware
 that gets developed. The **native ESP-IDF firmware** (`main/`, `components/`,
 v2.0.1) is frozen: it stays buildable as the rollback image until the
@@ -94,7 +94,7 @@ when changes race the window.
 ## Build, check & deploy
 
 ```bash
-uv tool install esphome==2026.9.1            # same version as the HA Device Builder
+uv tool install esphome==2026.11.1           # same version as the HA Device Builder
 scripts/secrets-decrypt.sh                   # writes esphome/secrets.yaml (+ native secrets.defaults)
 esphome compile esphome/esp-nest-dev.yaml    # dev build: private substitutions + secrets
 scripts/check.sh                             # the whole local gate (is the CI)
