@@ -6,6 +6,15 @@ All notable changes to ESP Nest. Format follows
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-01
+
+### Changed
+- The README now shows the knob in motion: animated renders of the menu
+  and of every detail screen (dark and light variants), produced from the
+  firmware's own UI code by `tools/ui-render`, plus a "What works" overview
+  and a diagram of how the knob talks to MQTT and Home Assistant. The
+  firmware itself is unchanged
+
 ## [3.1.1] - 2026-11-30
 
 ### Fixed

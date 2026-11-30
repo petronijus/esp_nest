@@ -26,4 +26,4 @@ substitutions:
   # blinds_label_b: "Bedroom"
 
 packages:
-  esp_nest: github://petronijus/esp_nest/esphome/esp-nest.yaml@v3.1.1
+  esp_nest: github://petronijus/esp_nest/esphome/esp-nest.yaml@v3.1.2
