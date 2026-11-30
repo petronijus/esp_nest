@@ -13,8 +13,7 @@ existing bg-glow-yellow.c.
 Paths (relative to the repo root, independent of the working directory):
   input   assets/bg-glow-yellow.png                     (design source)
   output  esphome/esp-nest-components/esp_nest/bg-glow-*.c
-          (flat in the ESPHome component dir, which ESPHome compiles and
-          components/esp_nest_shared builds into the native firmware; the
+          (flat in the ESPHome component dir, which ESPHome compiles; the
           existing bg-glow-yellow.c there is also the byte-order reference)
 
 Requires Pillow, e.g.:

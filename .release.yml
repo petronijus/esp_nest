@@ -6,10 +6,9 @@ changelog: CHANGELOG.md
 artifacts:
   mode: ci
   ci_workflow: release.yml
-  expect_assets:
-    - "esp_nest-*-ota.bin"
-    - "esp_nest-*-factory.bin"
-    - "sha256sums.txt"
+  # No firmware binaries (docs/esphome-migration-plan.md, decision D11): a
+  # tag is the remote-package ref the Device Builder compiles.
+  expect_assets: []
 registry:
   images: []
 preflight_extra:

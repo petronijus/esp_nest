@@ -7,8 +7,8 @@
 #   scripts/check.sh <step>...    only the named steps
 #
 # Steps:
-#   secrets  no plaintext secrets file (*secrets.yaml, *secrets.defaults) is
-#            tracked, or would be added by `git add -A`.
+#   secrets  no plaintext secrets file (*secrets.yaml) is tracked, or would
+#            be added by `git add -A`.
 #   host     host-side unit tests of the pure C modules (test/host).
 #   esphome  `esphome config` of the generic package (dummy secrets) and of
 #            the dev entry (real secrets + private substitutions), the
@@ -18,25 +18,19 @@
 #   smoke    the package consumed the way the Home Assistant Device Builder
 #            consumes it: example-device.yaml in an empty HA-like directory,
 #            its github:// package swapped for a file:// clone of the tree.
-#   native   the native ESP-IDF 5.5.3 build, in the espressif/idf container,
-#            plus the same partition-table.bin gate.
 #
 # What is tested is the content git would commit (`git add -A`): tracked
 # files plus untracked, non-ignored ones, copied into a scratch snapshot.
 # Gitignored files (secrets, the private overlay, build state) are invisible
 # there, as in a clone of the published repository. The exceptions are by
 # design: the dev entry is validated in the working tree, because it reads
-# esphome/secrets.yaml and private/esphome/substitutions.yaml, and the native
-# build gets a copy of secrets.defaults when it exists.
+# esphome/secrets.yaml and private/esphome/substitutions.yaml.
 #
-# The scratch space (~/.cache/esp_nest-check/run.*) is deleted on exit: it
-# may hold a copy of secrets.defaults and the native sdkconfig built from it.
-# A run that could not clean up (SIGKILL, OOM, power loss) is swept by the
-# next run. The repository's own build/ is never touched.
+# The scratch space (~/.cache/esp_nest-check/run.*) is deleted on exit; a
+# run that could not clean up (SIGKILL, OOM, power loss) is swept by the
+# next run.
 #
 # Environment:
-#   CONTAINER_ENGINE   docker or podman (default: docker when its daemon
-#                      answers, else podman).
 #   CHECK_DEV_ENTRY    1 (default) validates the dev entry with the real
 #                      secrets and private substitutions; 0 skips only that
 #                      part of the esphome step, for CI (the release
@@ -47,21 +41,17 @@ REPO="$(cd "$(dirname "$0")/.." && git rev-parse --show-toplevel)"
 
 # Same version as the Home Assistant Device Builder (esphome/README.md).
 ESPHOME_VERSION="2026.11.1"
-# The native firmware's toolchain.
-IDF_IMAGE="espressif/idf:v5.5.3"
 # sha256 of the partition table generated from partitions.csv. The device
-# keeps this table (OTA cannot change it), so both builds must produce it
+# keeps this table (OTA cannot change it), so every build must produce it
 # byte for byte.
 PARTITION_TABLE_SHA256="81104acc28f8049debaaeff6a586a5eb5e51cf71f835f95c54ccc09889fe6830"
 # esphome.name of the package (its default `name` substitution): the build
 # directory is .esphome/build/<name>.
 ESPHOME_NAME="esp-nest"
-# Per-run scratch directories and the component-manager downloads of the
-# native build (kept between runs) live here.
+# Per-run scratch directories live here.
 CHECK_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/esp_nest-check"
-IDF_COMPONENT_CACHE="$CHECK_ROOT/idf-components"
 
-ALL_STEPS=(secrets host esphome smoke native)
+ALL_STEPS=(secrets host esphome smoke)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -76,12 +66,11 @@ process_start() {
 
 # Each run records its owner (PID + start time) in run.*/owner. A run.*
 # directory whose owner is gone was left behind by a run that was killed
-# before its EXIT trap: remove it, it may hold secrets. A directory without
+# before its EXIT trap: remove it. A directory without
 # an owner file is either from a run killed between mktemp and writing the
 # file, or still being set up by a concurrent run; only the former is old.
-# These directories are this script's own scratch (build output and a
-# secrets copy that must not survive in a trash can), so they are removed
-# outright like the EXIT trap does.
+# These directories are this script's own scratch (build output), so they
+# are removed outright like the EXIT trap does.
 sweep_stale_runs() {
   local dir pid start
   for dir in "$CHECK_ROOT"/run.*; do
@@ -100,7 +89,7 @@ sweep_stale_runs() {
   done
 }
 
-# Scratch space on disk, not in $TMPDIR: the two builds need ~1.5 GB, and
+# Scratch space on disk, not in $TMPDIR: the build needs ~1 GB, and
 # /tmp is often a size- or quota-limited RAM tmpfs. Removed on any exit,
 # including Ctrl-C; see sweep_stale_runs for the exits no trap sees.
 mkdir -p "$CHECK_ROOT"
@@ -230,13 +219,13 @@ step_secrets() {
   step "secrets: no plaintext secrets in git"
   local found
   found="$(git -C "$REPO" ls-files --cached --others --exclude-standard \
-    -- '*secrets.yaml' '*secrets.defaults')"
+    -- '*secrets.yaml')"
   if [ -n "$found" ]; then
     say "    tracked or addable (not gitignored):" >&2
     printf '%s\n' "$found" | sed 's/^/      /' >&2
     fail "plaintext secrets files would be committed"
   fi
-  ok "no *secrets.yaml / *secrets.defaults tracked or addable"
+  ok "no *secrets.yaml tracked or addable"
 }
 
 step_host() {
@@ -305,8 +294,8 @@ step_esphome() {
     topic-wildcard "Wildcards can not be used in topic names" \
     esphome -s topic_fan 'home/#' config "$cfg"
 
-  # The broker is a bare host: the native Kconfig value is a full mqtt:// URI
-  # and would only fail at runtime, when the name never resolves.
+  # The broker is a bare host: a full mqtt:// URI would only fail at
+  # runtime, when the name never resolves.
   local bad_broker="$SNAP/esphome/esp-nest-bad-broker.yaml"
   sed 's|!secret mqtt_broker|mqtt://broker.invalid:1883|' "$cfg" >"$bad_broker"
   expect_config_rejected "a broker with a scheme and port is rejected" \
@@ -379,46 +368,6 @@ step_smoke() {
   grep -qF "  path: $clone/$(dirname "$file")/esp-nest-components" "$LOGS/smoke.log" \
     || fail "external component esp_nest did not resolve inside the clone (see the config dump)"
   ok "esp_nest component resolved from the clone"
-}
-
-step_native() {
-  step "native: ESP-IDF build in $IDF_IMAGE"
-  local engine="${CONTAINER_ENGINE:-}"
-  if [ -z "$engine" ]; then
-    if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
-      engine=docker
-    elif command -v podman >/dev/null; then
-      engine=podman
-    else
-      fail "no container engine (docker or podman) for the native build"
-    fi
-  fi
-  # Build as the invoking user, so nothing root-owned is left behind.
-  local user_args=(--user "$(id -u):$(id -g)")
-  if [ "$engine" = podman ]; then
-    user_args=(--userns=keep-id "${user_args[@]}")
-  fi
-
-  local tree="$SCRATCH/native"
-  snapshot_to "$tree"
-  if [ -f "$REPO/secrets.defaults" ]; then
-    cp -p "$REPO/secrets.defaults" "$tree/"
-    ok "building with secrets.defaults"
-  else
-    ok "no secrets.defaults: building with the Kconfig defaults"
-  fi
-  mkdir -p "$IDF_COMPONENT_CACHE"
-
-  run_logged "idf.py build ($engine)" native \
-    "$engine" run --rm "${user_args[@]}" \
-      -e HOME=/tmp \
-      -e IDF_COMPONENT_CACHE_PATH=/idf-component-cache \
-      -v "$IDF_COMPONENT_CACHE:/idf-component-cache" \
-      -v "$tree:/project" -w /project \
-      "$IDF_IMAGE" idf.py build
-  [ -s "$tree/build/ZX2D10GE01R.bin" ] || fail "no build/ZX2D10GE01R.bin"
-  ok "ZX2D10GE01R.bin $(wc -c <"$tree/build/ZX2D10GE01R.bin" | tr -d ' ') bytes"
-  check_partition_table "$tree/build/partition_table/partition-table.bin" "native"
 }
 
 # ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@ namespace esphome::esp_nest {
 /*
  * The LED ring: 13x WS2812 (GRB) on GPIO 4, driven through
  * espressif/led_strip over RMT (10 MHz, no DMA), by its own nest_led task
- * (architecture sections 2, 3 and 8). The logic is main/led_ring.c:
+ * (architecture sections 2, 3 and 8). The logic is main/led_ring.c@v2.0.1:
  *
  *   - 20 ms tick; menu: 3 s breathing between 5 % and 45 % in the page
  *     accent colour;

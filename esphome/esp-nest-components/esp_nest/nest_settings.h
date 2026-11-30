@@ -14,7 +14,7 @@ namespace esphome::esp_nest {
  * The device settings exposed to Home Assistant through the native API
  * (architecture sections 3 and 5): three numbers (screen brightness, dim
  * brightness, idle timeout) and the LED ring switch. Native exposed the
- * same four through MQTT discovery (main/ha_mqtt.c); the ranges, steps,
+ * same four through MQTT discovery (main/ha_mqtt.c@v2.0.1); the ranges, steps,
  * units, icons, category and boot defaults below are those.
  *
  * Threading: the entities live on loopTask (API and web_server controls

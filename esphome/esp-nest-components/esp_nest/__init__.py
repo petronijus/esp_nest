@@ -110,8 +110,7 @@ IDF_BUILTIN_COMPONENTS = (
 )
 
 # The LED ring driver. 3.1.0 brought the WS2812 bit timing in line with the
-# datasheet minimums (T1H / T1L); the frozen native firmware stays on its
-# locked 3.0.3 (dependencies.lock).
+# datasheet minimums (T1H / T1L).
 LED_STRIP_VERSION = "3.1.1"
 
 # LVGL is configured through its own Kconfig (the IDF component reads
@@ -385,7 +384,7 @@ def validate_distinct_topics(config):
 
 class NumberSetting(NamedTuple):
     """One settings number, as the native firmware advertised it to HA
-    (main/ha_mqtt.c discovery: name, range, step, unit, icon)."""
+    (main/ha_mqtt.c@v2.0.1 discovery: name, range, step, unit, icon)."""
 
     conf: str
     setting_id: str  # SettingId member (nest_settings.h)

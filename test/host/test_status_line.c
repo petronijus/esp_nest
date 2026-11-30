@@ -5,7 +5,7 @@
  * Build & run:  make -C test/host run
  *
  * The expectations are the strings of the native v2.0.1 firmware
- * (main/main.c update_status_line): "WiFi: disconnected | v<ver>",
+ * (main/main.c@v2.0.1 update_status_line): "WiFi: disconnected | v<ver>",
  * "IP: <ip> | MQTT: offline | v<ver>" and "IP: <ip> | MQTT: ok | v<ver>".
  */
 

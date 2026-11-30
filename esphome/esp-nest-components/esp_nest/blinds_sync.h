@@ -7,7 +7,7 @@
  * (position 0 = closed .. 100 = open, dead reckoning) plus one
  * broadcast-only group cover per group. The UI shows 7 steps per group
  * (0 = open .. 6 = closed). Behaviour of the native v2.0.1 firmware
- * (main/ha_mqtt.c):
+ * (main/ha_mqtt.c@v2.0.1):
  *
  *   - Local steps are debounced: the newest step is queued and only sent
  *     once the user has stopped stepping for BLINDS_SYNC_SETTLE_MS (the

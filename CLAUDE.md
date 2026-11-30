@@ -4,14 +4,13 @@ Round smart-home controller for the living room: a rotary-encoder knob with a
 circular display that controls zigbee2mqtt lights, a fan, stereo volume and
 blinds over MQTT, with its own entities in Home Assistant.
 
-**Two builds during the transition.** The device runs **ESPHome 2026.11.1**
-with the `esp_nest` external component (`esphome/`) — this is the firmware
-that gets developed. The **native ESP-IDF firmware** (`main/`, `components/`,
-v2.0.1) is frozen: it stays buildable as the rollback image until the
-ESPHome build has soaked, then it is removed (plan step S17). Do not add
-features to `main/`. Design, decisions and step plan:
-`docs/esphome-migration-plan.md`; build, gate, migration, performance:
-`esphome/README.md`.
+The firmware is **ESPHome 2026.11.1** with the `esp_nest` external
+component (`esphome/`). The original native ESP-IDF firmware (v2.0.1) was
+removed in v4.0.0 (plan step S17); its sources live in the `v2.0.1` tag, and
+code comments cite them as `main/<file>@v2.0.1` where behaviour was ported.
+Migration design and decisions: `docs/esphome-migration-plan.md` (history);
+build, gate, guards, performance: `esphome/README.md`. Work happens on
+`main` only, no feature branches.
 
 ## Hardware
 
@@ -24,7 +23,7 @@ features to `main/`. Design, decisions and step plan:
 - **Input:** MT8901 rotary encoder (PCNT, GPIO 5/6) + push button (GPIO 3)
 - **LED ring:** 13× WS2812 (GPIO 4); backlight PWM on GPIO 38
 - 180°: the panel mirrors X (SDIR), the flush reverses the row order.
-- Pin map: `nest_panel.cpp` / `nest_input.cpp` (native: `main/board.h`).
+- Pin map: `nest_panel.cpp` / `nest_input.cpp`.
 
 ## Architecture (`esphome/esp-nest-components/esp_nest/`)
 
@@ -37,7 +36,7 @@ pipeline, LVGL 9.6, the UI and the device logic. The full module table is in
 |---|---|---|
 | `nest_core` | loopTask | `EspNest` component: starts the tasks, drains the UI event queue, settings entities. |
 | `nest_ui_task` | nest_ui (core 1) | LVGL lifecycle and loop, one 80-line draw buffer, render statistics / benchmark. |
-| `nest_ui.c` | nest_ui | The UI (port of `main/ui.c`): 4 menu pages from the `PAGES[]` table + detail screens. The arc indicator is a solid colour on purpose. |
+| `nest_ui.c` | nest_ui | The UI (port of v2.0.1's `main/ui.c`): 4 menu pages from the `PAGES[]` table + detail screens. The arc indicator is a solid colour on purpose. |
 | `nest_panel`, `nest_input`, `nest_backlight` | nest_ui | ST7701S + RGB panel, encoder/button indev, LEDC backlight with idle dimming. |
 | `nest_led_ring` | nest_led (core 0) | Breathing animation in the page colour. |
 | `nest_mqtt_bridge` | loopTask | External-device MQTT glue; delegates to the pure modules. |
@@ -72,7 +71,7 @@ external devices to HA actions.
   the three members' `position/state`) + `…_group/command` broadcast for
   full open/close. The CC1101 bridge is a separate private project — pointer
   in `private/ops/notes.md`.
-- Payload parsing: `mqtt_payload.c` (hand-rolled, exact native semantics).
+- Payload parsing: `mqtt_payload.c` (hand-rolled, exact v2.0.1 semantics).
 
 ### Light sync design (read before touching!)
 
@@ -95,14 +94,14 @@ when changes race the window.
 
 ```bash
 uv tool install esphome==2026.11.1           # same version as the HA Device Builder
-scripts/secrets-decrypt.sh                   # writes esphome/secrets.yaml (+ native secrets.defaults)
+scripts/secrets-decrypt.sh                   # writes esphome/secrets.yaml
 esphome compile esphome/esp-nest-dev.yaml    # dev build: private substitutions + secrets
 scripts/check.sh                             # the whole local gate (is the CI)
 ```
 
 `scripts/check.sh` runs the secrets check, host tests, ESPHome config and
-compile, the HA remote-package smoke test and the native build in the
-`espressif/idf:v5.5.3` container. It must pass before a commit is proposed.
+compile (with the partition-table gate) and the HA remote-package smoke
+test. It must pass before a commit is proposed.
 
 **Deploy (OTA, encrypted):**
 
@@ -112,12 +111,12 @@ esphome upload esphome/esp-nest-dev.yaml --device <ip>
 esphome logs   esphome/esp-nest-dev.yaml --device <ip>
 ```
 
-The native → ESPHome migration (`curl` of `firmware.ota.bin` to the native
-`/update`) and the way back (basic-auth `POST /update` on ESPHome's web
-server with the native image) are in `esphome/README.md`. Upload
-`firmware.ota.bin` only, never `firmware.factory.bin`. The rollback image is
-the locally built native v2.0.1 with real secrets — never a CI release asset
-(those carry no credentials).
+Over the network upload `firmware.ota.bin` only, never
+`firmware.factory.bin`: the device keeps the bootloader and partition table
+of its first flash (`partitions.csv` is sha256-guarded). The basic-auth
+`POST /update` of the web server takes any app image as a recovery path.
+Releases carry no binaries; a tag is the package ref the HA Device Builder
+compiles.
 
 **Performance work:** benchmark with `esphome/esp-nest-bench.yaml` (the menu
 pages itself, DEBUG `Render:` lines) and flash the dev build back afterwards.
@@ -138,6 +137,11 @@ Pure-logic modules get host-side tests (plain gcc, no ESP-IDF):
 ```bash
 make -C test/host run    # must end with "=== N test binaries, 0 failed"
 ```
+
+**UI renders:** `make -C tools/ui-render` compiles `nest_ui.c` against the
+same LVGL on the host and regenerates the README stills and GIFs in
+`docs/images/ui/`. Re-run it (and commit the images) after a visible UI
+change.
 
 Any change to `light_sync.c` needs a scenario test — including a regression
 test when fixing a sync bug (see the `BUG n regression` scenarios). Time

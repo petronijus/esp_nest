@@ -4,23 +4,16 @@
 # file in the private overlay afterwards, then run scripts/secrets-decrypt.sh
 # to refresh the plaintext copy.
 #
-#   scripts/secrets-edit.sh [native]   private/config/secrets.defaults.sops
-#                                      (native build: WiFi/MQTT creds, topics)
-#   scripts/secrets-edit.sh esphome    private/config/esphome-secrets.yaml.sops
-#                                      (ESPHome build; names in esphome/secrets.example.yaml)
+#   scripts/secrets-edit.sh    private/config/esphome-secrets.yaml.sops
+#                              (names in esphome/secrets.example.yaml)
 #
-# Until the native firmware is removed, the WiFi and MQTT credentials exist in
-# both files, and the external MQTT topics in the native file and in
-# private/esphome/substitutions.yaml: change them in both copies.
-# secrets-decrypt.sh warns, by key name, when the copies have drifted apart.
+# The external MQTT topics are not secrets: they live in
+# private/esphome/substitutions.yaml, a plain file of the overlay.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-case "${1:-native}" in
-  native)  ENC="private/config/secrets.defaults.sops" ;;
-  esphome) ENC="private/config/esphome-secrets.yaml.sops" ;;
-  *) echo "usage: secrets-edit.sh [native|esphome]"; exit 2 ;;
-esac
+[ $# -eq 0 ] || [ "$1" = esphome ] || { echo "usage: secrets-edit.sh"; exit 2; }
+ENC="private/config/esphome-secrets.yaml.sops"
 KEY_ITEM="SOPS age key (dev repos)"
 
 command -v sops >/dev/null || { echo "sops not found — 'brew install sops age'"; exit 1; }

@@ -888,6 +888,8 @@ Record the results in `esphome/README.md`.
 
 ### S17 — Remove native firmware (separate later step, after parity soak)
 
+*Done 2026-12-01 in v4.0.0, after seven weeks on ESPHome without a crash. Beyond the list below, the migration and rollback scripts (`scripts/migrate-to-esphome.sh`, `rollback-to-native.sh`, `mqtt-legacy-cleanup.sh`, `scripts/lib/migration.sh`) went too: with no native image left in the tree they had nothing to migrate from or roll back to. Native file references in code comments became `main/<file>@v2.0.1`.*
+
 *Depends on:* S16  
 *Files:* `main/ (delete)`, `components/button, components/mt8901, components/esp_nest_shared (delete)`, `CMakeLists.txt, sdkconfig.defaults, secrets.defaults.example (delete)`, `scripts/ota-update.sh (delete or replace per release decision)`, `scripts/secrets-decrypt.sh (drop secrets.defaults output)`, `.github/workflows/release.yml (drop native job)`, `.release.yml (expect_assets per decision D11)`, `CLAUDE.md, README.md, .gitignore`
 

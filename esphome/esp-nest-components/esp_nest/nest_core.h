@@ -78,7 +78,7 @@ class EspNest : public Component {
   }
 
   /// The settings entities (created by the generated code, owned for the
-  /// life of the device). Native: the four HA entities of main/ha_mqtt.c.
+  /// life of the device). Native: the four HA entities of main/ha_mqtt.c@v2.0.1.
   void set_screen_brightness(SettingNumber *number) { this->screen_brightness_ = number; }
   void set_dim_brightness(SettingNumber *number) { this->dim_brightness_ = number; }
   void set_idle_timeout(SettingNumber *number) { this->idle_timeout_ = number; }

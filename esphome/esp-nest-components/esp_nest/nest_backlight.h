@@ -10,7 +10,7 @@ namespace esphome::esp_nest {
  * Backlight PWM (LEDC, GPIO 38) driven by the pure backlight_policy module.
  * nest_ui task only: every entry point asserts it.
  *
- * Hardware parity with main/screen.c: LEDC low-speed timer 0 / channel 0,
+ * Hardware parity with main/screen.c@v2.0.1: LEDC low-speed timer 0 / channel 0,
  * 5 kHz, 13-bit duty, duty = 8191 * percent / 100, 1 s idle fade. Unlike
  * native, every direct duty set first stops a fade still in progress
  * (ledc_fade_stop), and only the thread-safe LEDC fade APIs are used.

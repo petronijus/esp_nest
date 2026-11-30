@@ -1,10 +1,11 @@
 # ESP Nest on ESPHome
 
-ESP Nest is moving from the native ESP-IDF firmware (`main/`) to ESPHome
-2026.11.1. ESPHome provides WiFi, the native API, OTA, safe mode, the web
-server and the diagnostic entities; the `esp_nest` external component keeps
-the display pipeline, the UI and the device logic. The full design, the
-decisions and the step plan are in
+ESP Nest runs on ESPHome 2026.11.1. ESPHome provides WiFi, the native API,
+OTA, safe mode, the web server and the diagnostic entities; the `esp_nest`
+external component owns the display pipeline, the UI and the device logic.
+The device moved here from its own ESP-IDF firmware (v2.0.1, removed in
+v4.0.0; the sources are in the `v2.0.1` tag and in git history). The
+design, the decisions and the migration's step plan are in
 [`docs/esphome-migration-plan.md`](../docs/esphome-migration-plan.md).
 
 ## Layout
@@ -51,19 +52,10 @@ The dev entry needs two gitignored files:
 - `esphome/secrets.yaml`: the keys listed in `secrets.example.yaml`. It is
   written by `scripts/secrets-decrypt.sh` from
   `private/config/esphome-secrets.yaml.sops` (SOPS + age, the key comes from
-  1Password), in the same run that writes the native `secrets.defaults`.
-  Change values with `scripts/secrets-edit.sh esphome`, commit the `.sops`
+  1Password). Change values with `scripts/secrets-edit.sh`, commit the `.sops`
   file in the private overlay, then decrypt again;
 - `private/esphome/substitutions.yaml`: the real external topics and blinds
   labels, in the private overlay (`private/` = clone of `esp_nest-private`).
-
-Until the native firmware is removed, the WiFi and MQTT credentials and the
-external topics exist twice: in `secrets.defaults` for the native build and
-in the two files above. Rotate both copies; `secrets-decrypt.sh` warns when
-they have drifted apart — credentials (including a native broker URI whose
-scheme or port the ESPHome build, always `mqtt://` on 1883, cannot follow)
-and the eight topic/blinds substitutions against `CONFIG_TOPIC_*` — naming
-keys only, never values.
 
 `esphome/esp-nest.yaml` builds on its own with the generic defaults; only
 the secrets are needed.
@@ -76,8 +68,8 @@ the secrets are needed.
   (sha256 `0a9ba053…528a`, hashed with CRLF normalised to LF, so a Windows
   checkout passes; `.gitattributes` also keeps the file LF, and the
   byte-exact check is the `partition-table.bin` sha256 gate in
-  `scripts/check.sh`). The device keeps the native partition table and
-  OTA cannot change it; this also catches a `/config/partitions.csv` in Home
+  `scripts/check.sh`). The device keeps the partition table its first USB
+  flash wrote (v2.0.1's, byte for byte) and OTA cannot change it; this also catches a `/config/partitions.csv` in Home
   Assistant shadowing the package's file;
 - `esphome: project: version:` differs from `version.txt`, the single
   version source (the package includes it with `!include ../version.txt`);
@@ -90,8 +82,8 @@ the secrets are needed.
   `assets/README.md`).
 
 The expected config warning *"OTA encryption does not cover the web_server
-OTA platform"* is deliberate: `web_server`'s `POST /update` is the way back
-to the native firmware, guarded by basic auth.
+OTA platform"* is deliberate: `web_server`'s `POST /update` is a recovery
+path that needs no ESPHome tooling, guarded by basic auth.
 
 ### Local gate
 
@@ -100,24 +92,19 @@ to the native firmware, guarded by basic auth.
 
 | Step | What it checks |
 |---|---|
-| `secrets` | No `*secrets.yaml` / `*secrets.defaults` is tracked, or would be added by `git add -A`. A committed `esphome/secrets.yaml` would also shadow Home Assistant's secrets for the remote package. |
+| `secrets` | No `*secrets.yaml` is tracked, or would be added by `git add -A`. A committed `esphome/secrets.yaml` would also shadow Home Assistant's secrets for the remote package. |
 | `host` | `make -C test/host run`: the pure C modules. |
 | `esphome` | `esphome config` of `esp-nest.yaml` (dummy secrets built from `secrets.example.yaml`) and of `esp-nest-dev.yaml` (working tree, real secrets, private substitutions; the real `esphome/secrets.yaml` must carry every name of `secrets.example.yaml`); the blinds label validator's rejections (`esphome -s blinds_label_… config` with an unsupported glyph, a whitespace-only label and a leading space must each fail with the validator's message); `esphome compile esp-nest.yaml`; `partition-table.bin` sha256 `81104acc…6830`. Requires exactly ESPHome 2026.11.1. |
 | `smoke` | `example-device.yaml` in an empty Home-Assistant-like directory with dummy secrets, its `github://` package swapped for a `file://` clone of the tree: `esphome config` must pass, and `partitions.csv` and the `esp_nest` component must resolve inside the clone (`.esphome/packages/<hash>/`). |
-| `native` | The native firmware: `idf.py build` in the `espressif/idf:v5.5.3` container (Docker, or Podman; override with `CONTAINER_ENGINE`), as the invoking user, with the same `partition-table.bin` sha256 gate. |
 
 The gate tests what git would commit (`git add -A`): tracked files plus
 untracked, non-ignored ones, copied into a scratch snapshot under
-`~/.cache/esp_nest-check/run.*` (on disk; the builds need ~1.5 GB). Gitignored
+`~/.cache/esp_nest-check/run.*` (on disk; the build needs ~1 GB). Gitignored
 files — secrets, the private overlay, build state — are invisible there, as in
 a clone of the published repository, except where a step needs them by
-design: the dev entry is validated in the working tree, and the native build
-gets a copy of `secrets.defaults` when it exists. The scratch space is deleted
-on exit, also on Ctrl-C; the native build's component downloads are cached in
-`~/.cache/esp_nest-check/idf-components`. The repository's `build/` is never
-touched. A full run takes about 75 s on petronijus-PC with warm caches; the
-first run on a machine also downloads ESPHome's ESP-IDF toolchain and the
-container image.
+design: the dev entry is validated in the working tree. The scratch space is
+deleted on exit, also on Ctrl-C. The first run on a machine also downloads
+ESPHome's ESP-IDF toolchain.
 
 ### Home Assistant Device Builder
 
@@ -125,34 +112,20 @@ Paste `example-device.yaml` as the device YAML and put the secrets from
 `secrets.example.yaml` into Home Assistant's `secrets.yaml`. The package ref
 is always an immutable release tag, never a branch.
 
-## Migration path (verified on hardware)
+## Safety net
 
-1. The device keeps its ESP-IDF 5.5.3 bootloader and partition table. The
-   ESPHome build uses the repository's byte-identical `partitions.csv`
-   (`esp32: partitions:`), so the ESPHome app goes in through the native
-   `/update` endpoint: `curl -F firmware=@firmware.ota.bin http://<ip>/update`.
-   Upload `firmware.ota.bin` only — never `firmware.factory.bin`.
-2. From then on ESPHome's encrypted OTA works (`esphome upload`, Device
-   Builder in HA).
-3. The way back works too: ESPHome's `web_server` OTA accepts any app image,
-   e.g. `curl -u <user>:<password> -F firmware=@native.bin http://<ip>/update`.
+Safe mode after 10 failed boots (display and UI are not started there),
+fallback AP + captive portal after 10 minutes without WiFi, and the basic-auth
+`POST /update` of the web server for any app image. There is no bootloader
+rollback with the current bootloader. The device keeps the ESP-IDF 5.5.3
+bootloader and partition table of its first flash: upload `firmware.ota.bin`
+over the network, never `firmware.factory.bin` (that one is for a blank
+board over USB).
 
-Scripted, with the checks the manual commands lack (app image only, ≤ 4 MB,
-the right firmware on the target, no placeholder-WiFi rollback image; secrets
-from `esphome/secrets.yaml`, never on a command line):
-
-| Script | Does |
-|---|---|
-| `scripts/migrate-to-esphome.sh <ip> [image]` | Step 1, then waits for ESPHome's web server. |
-| `scripts/mqtt-legacy-cleanup.sh <esp_xxxxxx> [--apply]` | Clears the native firmware's retained discovery configs and `avail`, so HA drops the old MQTT device. Dry run without `--apply`. |
-| `scripts/rollback-to-native.sh <ip> [image]` | Step 3 with the local native build (`esphome/fallback/native-v2.0.1.bin`). |
-
-After the migration and cleanup, adopt the device in HA (ESPHome
-integration, key `esp_nest_api_key`) and add it to the Device Builder.
-
-Safety net: safe mode after 10 failed boots (display and UI are not started
-there), fallback AP + captive portal after 10 minutes without WiFi. There is
-no bootloader rollback with the current bootloader.
+The migration from the native firmware (v2.0.1 → ESPHome, 2026-10-11, and
+the way back it offered) is documented in
+[`docs/esphome-migration-plan.md`](../docs/esphome-migration-plan.md); its
+scripts are in git history up to v3.1.2.
 
 ## Gotcha found on hardware: panel state survives MCU resets
 
@@ -160,8 +133,8 @@ The ST7701S has no reset line on this board, so its registers persist across
 ESP resets and OTA reboots. An SDIR (X mirror) value left by one firmware
 mirrored the image of the next one. `nest_panel` therefore always issues a
 software reset (`0x01`) and writes SDIR explicitly in both rotation modes.
-The native firmware (`main/screen.c`) does neither — harmless today, but it
-would show a mirrored image after a firmware that set SDIR.
+The native firmware (`main/screen.c@v2.0.1`) did neither, so it would have
+shown a mirrored image after a firmware that set SDIR.
 
 ## Feasibility spike (2026-10-10)
 

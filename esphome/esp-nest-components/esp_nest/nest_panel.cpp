@@ -19,7 +19,7 @@ namespace esphome::esp_nest {
 
 static const char *const TAG = "esp_nest.panel";
 
-/* ---- Board pin map (ZX2D10GE01R-V4848, main/board.h) ---- */
+/* ---- Board pin map (ZX2D10GE01R-V4848, main/board.h@v2.0.1) ---- */
 static constexpr int PIN_SPI_MOSI = 41;
 static constexpr int PIN_SPI_CLK = 47;
 static constexpr int PIN_SPI_CS = 21;
@@ -56,7 +56,7 @@ static constexpr uint8_t CMD_SDIR = 0xC7;  // command bank 0x10
 static constexpr uint8_t CMD_BANK_SELECT = 0xFF;
 static constexpr uint8_t SDIR_SOURCE_REVERSE = 0x04;
 
-/* Native init sequence (main/screen.c st7701s_init_sequence), up to the
+/* Native init sequence (main/screen.c@v2.0.1 st7701s_init_sequence), up to the
  * point where SDIR is written; {cmd, len, data...}. */
 struct InitCmd {
   uint8_t cmd;

@@ -92,21 +92,62 @@ diagnostics) live in Home Assistant through ESPHome's native API.
 
 ---
 
-## 🎯 What works
+## 🚀 Key features
 
-| Feature | Status | Notes |
-|---|:---:|---|
-| 💡 **Lights** (zigbee2mqtt group) | ✅ | brightness and on / off; eventually consistent with every other controller ([light sync](#-light-sync-design)) |
-| 🌀 **Fan** | ✅ | four levels on a retained text topic |
-| 🪟 **Blinds** | ✅ | two groups of three ESPHome `time_based` covers behind a CC1101 bridge; position read back as the group average |
-| 🔊 **Stereo volume** | ✅ | stateless UP / DOWN; an HA automation turns it into NEC IR codes |
-| 🌈 **LED ring** (13× WS2812) | ✅ | breathes in the page colour, follows the brightness on Lights, swells / blinks to confirm a long press |
-| 🌙 **Idle dimming** | ✅ | dims after 30 s (0–600 s, set in HA), wakes on the first turn or press |
-| 🏠 **Home Assistant entities** | ✅ | screen brightness, dim brightness, idle timeout, LED ring, restart; WiFi, uptime, free heap, IP |
-| 🩺 **Display late frames** | ✅ | counts frames where the RGB stream fell behind, the trace of a jumping picture ([details](esphome/README.md#display-late-frames-diagnostic-2026-11-30)) |
-| 🔐 **Encrypted OTA + safe mode** | ✅ | native API and OTA encrypted, web server behind basic auth, fallback AP after 10 min without WiFi |
-| 🔁 **Migration and rollback** | ✅ | the native firmware's device moves to ESPHome over the network and back, partition table untouched |
-| 🔌 **USB flashing on Linux** | ⚠️ | the CH343 bridge rejects esptool's reset ioctl; flash over the network or from macOS / Windows |
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🎛️ One knob, four rooms' worth
+Lights, fan, blinds and stereo on four colour-coded pages. Turn to pick,
+press to open, turn to set; a long press toggles the light or the fan
+straight from the menu.
+
+</td>
+<td width="50%" valign="top">
+
+### 🔗 Direct MQTT, no middleman
+Talks to zigbee2mqtt, the fan, the blinds bridge and the stereo on their
+own topics, and stays in sync when anything else changes them, with an
+[echo-proof light sync](#-light-sync-design).
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🌈 A ring that breathes
+13 LEDs under the bezel breathe in the page colour, follow the brightness
+on Lights and swell or blink to confirm a long press.
+
+</td>
+<td valign="top">
+
+### 🏠 At home in Home Assistant
+Screen brightness, dim level, idle timeout and the LED ring as HA
+entities over the native API, plus WiFi, uptime, free heap and a
+[late-frame counter](esphome/README.md#display-late-frames-diagnostic-2026-11-30)
+for the display.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### ✨ Smooth on a microcontroller
+A hand-tuned LVGL 9.6 pipeline on its own core: cross-fading pages, a
+sweeping arc, glows and 140 px type on a 480×480 RGB panel fed from PSRAM.
+
+</td>
+<td valign="top">
+
+### 🔐 Set and forget
+Encrypted OTA and API, safe mode after failed boots, a fallback access
+point, idle dimming, and updates straight from the ESPHome Device Builder.
+
+</td>
+</tr>
+</table>
 
 ---
 
@@ -191,19 +232,9 @@ map and rendering performance: [`esphome/README.md`](esphome/README.md).
    set the MQTT topic substitutions to your zigbee2mqtt / ESPHome entity
    names. The package is pinned to a release tag (`@vX.Y.Z`); bump the tag
    to update.
-3. **First flash of a device that still runs the native firmware:** build
-   the image and send the app image to its OTA endpoint. The device keeps
-   its bootloader and partition table:
-
-   ```bash
-   curl -F "firmware=@firmware.ota.bin" http://<device-ip>/update
-   ```
-
-   Never upload `firmware.factory.bin` this way. From then on, updates are
-   ESPHome's encrypted OTA (*Install* in the Device Builder).
-
-A brand-new board needs one USB flash of the factory image (from macOS or
-Windows, see the Linux note below).
+3. **First flash:** write the factory image once over USB (from macOS or
+   Windows, see the Linux note below). From then on, updates are ESPHome's
+   encrypted OTA (*Install* in the Device Builder).
 
 ---
 
@@ -225,8 +256,7 @@ way back are in [`esphome/README.md`](esphome/README.md).
 > **Maintainer note:** the real secrets are SOPS-encrypted in the private
 > overlay (`private/`, a clone of `esp_nest-private`). With the 1Password
 > CLI signed in, `./scripts/secrets-decrypt.sh` materializes
-> `esphome/secrets.yaml` and the native `secrets.defaults`;
-> `./scripts/secrets-edit.sh [native|esphome]` changes one of them.
+> `esphome/secrets.yaml`; `./scripts/secrets-edit.sh esphome` changes it.
 > Per-machine setup: [`HANDOVER.md`](HANDOVER.md).
 
 > **Linux USB note:** the board's CH343 USB bridge under the `cdc-acm`
@@ -254,8 +284,7 @@ Any change to `light_sync.c` needs a scenario test, including a regression
 test when fixing a sync bug.
 
 The whole local gate (host tests, ESPHome config and compile with the
-partition-table check, the Home Assistant remote-package smoke test, the
-native ESP-IDF 5.5.3 build in the `espressif/idf:v5.5.3` container, and a
+partition-table check, the Home Assistant remote-package smoke test and a
 check that no plaintext secrets are tracked) is one command, also run by
 the release preflight and by CI on every tag:
 
@@ -263,7 +292,7 @@ the release preflight and by CI on every tag:
 scripts/check.sh            # all steps; or e.g. scripts/check.sh host esphome
 ```
 
-It needs ESPHome 2026.11.1, Docker or Podman, and (for the dev entry) the
+It needs ESPHome 2026.11.1 and (for the dev entry) the
 private overlay plus `esphome/secrets.yaml`; see
 [`esphome/README.md`](esphome/README.md#local-gate).
 
@@ -289,30 +318,11 @@ the regeneration commands are in [`assets/`](assets/README.md).
 
 ---
 
-## 🗄 Native firmware (legacy)
-
-ESP-IDF 5.5 firmware in `main/` (v2.0.1), kept as the rollback image until
-the ESPHome build has soaked. It is not developed further.
-
-```bash
-cp secrets.defaults.example secrets.defaults   # fill in WiFi + MQTT credentials
-source <esp-idf>/export.sh
-idf.py build                                   # output: build/ZX2D10GE01R.bin
-```
-
-Its OTA endpoint is unauthenticated (`curl -F "firmware=@…" http://<ip>/update`).
-CI release images of the native firmware carry **no credentials**: never
-flash one to a device you want to stay online; use a local build with your
-`secrets.defaults`.
-
----
-
 ## 📦 Releases
 
 Tags `vX.Y.Z` are cut with the `repo-release` skill and serve as the
-remote-package refs Home Assistant builds from. During the transition CI
-still attaches the native `*-ota.bin` / `*-factory.bin` images (without
-credentials, see above). See [CHANGELOG.md](CHANGELOG.md).
+remote-package refs Home Assistant builds from. See
+[CHANGELOG.md](CHANGELOG.md).
 
 <div align="center">
 

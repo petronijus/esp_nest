@@ -79,8 +79,9 @@ ota:
   - platform: esphome
     encryption:
       key: !secret esp_nest_api_key
-  # POST /update accepts any app image: the way back to the native firmware
-  # (curl -u <user>:<password> -F firmware=@<app>.bin http://<ip>/update).
+  # POST /update accepts any app image, a recovery path that needs no
+  # ESPHome tooling (curl -u <user>:<password> -F firmware=@<app>.bin
+  # http://<ip>/update).
   - platform: web_server
 
 web_server:

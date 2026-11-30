@@ -11,7 +11,7 @@ namespace esphome::esp_nest {
 
 /*
  * ST7701S 2.1" round 480x480 panel of the Panlee ZX2D10GE01R-V4848
- * (pin map: main/board.h). nest_ui task only.
+ * (pin map: main/board.h@v2.0.1). nest_ui task only.
  *
  * The controller is configured once over 9-bit SPI, then driven as a
  * 16-bit parallel RGB565 panel by esp_lcd. The SPI pins double as RGB data
@@ -25,7 +25,7 @@ namespace esphome::esp_nest {
  *   - hw_mirror_x = true:  SDIR reverses the source direction in the panel
  *                          (X half), flush only reverses the row order;
  *   - hw_mirror_x = false: flush reverses every pixel like the native
- *                          firmware (main/screen.c).
+ *                          firmware (main/screen.c@v2.0.1).
  */
 
 static constexpr int32_t PANEL_H_RES = 480;

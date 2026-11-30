@@ -3,8 +3,7 @@
 Source files for the UI assets. Nothing in this directory is compiled: the
 generated C arrays live flat in the ESPHome component directory
 `esphome/esp-nest-components/esp_nest/` (ESPHome compiles only top-level
-sources there), and the native firmware builds the same single copy through
-`components/esp_nest_shared`.
+sources there).
 
 | Source | Generated asset(s) | Generator |
 |---|---|---|

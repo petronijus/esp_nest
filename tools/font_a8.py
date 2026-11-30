@@ -88,9 +88,8 @@ def convert(path):
     text = text[:gl_match.start(1)] + glyph_body + text[gl_match.end(1):]
 
     # 8 bpp, rows of exactly box_w bytes (stride 1 = byte aligned), static.
-    # LVGL 9.2 (the native firmware) has neither field: it packs glyph rows
-    # continuously, which at 8 bpp is the same layout as stride 1, and has
-    # no static-bitmap path, so the font simply renders there as before.
+    # The two fields are guarded by LVGL >= 9.3: older LVGL has neither (it
+    # packs 8 bpp rows the same way and has no static-bitmap path).
     text = text.replace(".bpp = 4,", ".bpp = 8,", 1)
     text = re.sub(r"\.bitmap_format = 0,",
                   lambda m: m.group(0) + "\n" + LVGL_GE_9_3 + "    .stride = 1,\n#endif", text, count=1)

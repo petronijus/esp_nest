@@ -17,7 +17,7 @@ namespace esphome::esp_nest {
 
 static const char *const TAG = "esp_nest.input";
 
-// Pin map: main/board.h.
+// Pin map: main/board.h@v2.0.1.
 static constexpr gpio_num_t PIN_ENCODER_SIGNAL = GPIO_NUM_5;     // MT8901 A
 static constexpr gpio_num_t PIN_ENCODER_DIRECTION = GPIO_NUM_6;  // MT8901 B
 static constexpr gpio_num_t PIN_BUTTON = GPIO_NUM_3;
@@ -92,7 +92,7 @@ esp_err_t input_init() {
   button.intr_type = GPIO_INTR_DISABLE;
   ESP_RETURN_ON_ERROR(gpio_config(&button), TAG, "button GPIO");
 
-  // Encoder (native components/mt8901): count on the signal edges, the
+  // Encoder (native components/mt8901@v2.0.1): count on the signal edges, the
   // direction pin's level selects up / down. accum_count + watch points at
   // both limits make the driver carry the count across the 16-bit hardware
   // range: without them the counter silently restarts at 0 on reaching a

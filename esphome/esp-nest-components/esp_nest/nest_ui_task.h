@@ -13,7 +13,7 @@ namespace esphome::esp_nest {
  * (animations, the indev read, rendering). LVGL draws with its own two
  * software draw threads; nothing outside this task touches LVGL or LEDC.
  *
- * Placement is native parity (main/main.c: core 1, prio 5, 16 KB): step 13
+ * Placement is native parity (main/main.c@v2.0.1: core 1, prio 5, 16 KB): step 13
  * confirms it by measuring the loopTask gaps during the heaviest animation.
  */
 

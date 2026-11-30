@@ -14,7 +14,7 @@ namespace esphome::esp_nest {
 
 static const char *const TAG = "esp_nest.led";
 
-// Animation constants, main/led_ring.c verbatim.
+// Animation constants, main/led_ring.c@v2.0.1 verbatim.
 static constexpr uint32_t TICK_MS = 20;
 static constexpr uint32_t DISABLED_TICK_MS = 100;
 static constexpr uint32_t BREATH_PERIOD_MS = 3000;
