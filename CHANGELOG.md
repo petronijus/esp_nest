@@ -6,6 +6,27 @@ All notable changes to ESP Nest. Format follows
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-01
+
+The ESPHome build has run the knob since 2026-10-11 without a crash, so the
+original ESP-IDF firmware it replaced is gone. Nothing changes for a device
+built from Home Assistant: the package, its substitutions and its entities
+are the same.
+
+### Removed
+- **Breaking:** the native ESP-IDF firmware (v2.0.1) and everything that
+  built or shipped it. Releases no longer carry firmware binaries; a tag is
+  only the package reference the ESPHome Device Builder compiles. The native
+  sources remain available in the `v2.0.1` tag
+- The migration, rollback and legacy-MQTT-cleanup scripts, which only served
+  the move from the native firmware
+
+### Changed
+- The README presents key features instead of a status table and no longer
+  covers the legacy firmware
+- Development needs no Docker or Podman any more: the local gate is
+  ESPHome-only
+
 ## [3.1.2] - 2026-12-01
 
 ### Changed
