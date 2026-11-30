@@ -15,7 +15,7 @@ import re
 from typing import NamedTuple
 
 import esphome.codegen as cg
-from esphome.components import esp32, mqtt, number, switch
+from esphome.components import esp32, mqtt, number, sensor, switch
 from esphome.components.esp32 import CONF_PARTITIONS
 from esphome.components.esp32.const import VARIANT_ESP32S3
 import esphome.config_validation as cv
@@ -28,13 +28,15 @@ from esphome.const import (
     CONF_RESTORE_VALUE,
     CONF_VERSION,
     ENTITY_CATEGORY_CONFIG,
+    ENTITY_CATEGORY_DIAGNOSTIC,
     PLATFORM_ESP32,
+    STATE_CLASS_TOTAL_INCREASING,
 )
 from esphome.core import CORE, EsphomeError
 import esphome.final_validate as fv
 
 DEPENDENCIES = ["esp32", "psram", "mqtt", "wifi"]
-AUTO_LOAD = ["number", "switch"]
+AUTO_LOAD = ["number", "sensor", "switch"]
 
 CONF_DISPLAY = "display"
 CONF_HW_MIRROR_X = "hw_mirror_x"
@@ -55,6 +57,7 @@ CONF_SCREEN_BRIGHTNESS = "screen_brightness"
 CONF_DIM_BRIGHTNESS = "dim_brightness"
 CONF_IDLE_TIMEOUT = "idle_timeout"
 CONF_LED_RING = "led_ring"
+CONF_LATE_FRAMES = "late_frames"
 
 esp_nest_ns = cg.esphome_ns.namespace("esp_nest")
 EspNest = esp_nest_ns.class_("EspNest", cg.Component)
@@ -519,6 +522,20 @@ LED_RING_SCHEMA = cv.All(
     ),
 )
 
+LATE_FRAMES_NAME = "Display Late Frames"
+
+# Frames whose RGB bounce-buffer stream ran late since boot (frame_timing.h):
+# the trace a jumping or shifted picture leaves behind.
+LATE_FRAMES_SCHEMA = cv.All(
+    _default_name(LATE_FRAMES_NAME),
+    sensor.sensor_schema(
+        accuracy_decimals=0,
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        icon="mdi:monitor-shimmer",
+        state_class=STATE_CLASS_TOTAL_INCREASING,
+    ),
+)
+
 # ---------------------------------------------------------------------------
 # Schema
 # ---------------------------------------------------------------------------
@@ -552,6 +569,7 @@ CONFIG_SCHEMA = cv.All(
                 for spec in NUMBER_SETTINGS
             },
             cv.Optional(CONF_LED_RING, default={}): LED_RING_SCHEMA,
+            cv.Optional(CONF_LATE_FRAMES, default={}): LATE_FRAMES_SCHEMA,
         }
     ).extend(cv.COMPONENT_SCHEMA),
     validate_distinct_topics,
@@ -699,6 +717,8 @@ async def to_code(config):
         cg.add(getattr(var, spec.setter)(entity))
     led_ring = await switch.new_switch(config[CONF_LED_RING])
     cg.add(var.set_led_ring(led_ring))
+    late_frames = await sensor.new_sensor(config[CONF_LATE_FRAMES])
+    cg.add(var.set_late_frames_sensor(late_frames))
 
     for name in IDF_BUILTIN_COMPONENTS:
         esp32.include_builtin_idf_component(name)

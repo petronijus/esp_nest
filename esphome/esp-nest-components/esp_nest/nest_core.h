@@ -3,11 +3,13 @@
 #include <cstdint>
 #include <string>
 
+#include "esphome/components/sensor/sensor.h"
 #include "esphome/core/component.h"
 #include "esphome/core/log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
+#include "frame_timing.h"
 #include "nest_led_ring.h"
 #include "nest_mqtt_bridge.h"
 #include "nest_settings.h"
@@ -81,6 +83,8 @@ class EspNest : public Component {
   void set_dim_brightness(SettingNumber *number) { this->dim_brightness_ = number; }
   void set_idle_timeout(SettingNumber *number) { this->idle_timeout_ = number; }
   void set_led_ring(LedRingSwitch *led_ring) { this->led_ring_ = led_ring; }
+  /// Diagnostic: frames whose RGB bounce-buffer stream ran late since boot.
+  void set_late_frames_sensor(sensor::Sensor *late_frames) { this->late_frames_sensor_ = late_frames; }
 
   void setup() override;
   void loop() override;
@@ -99,6 +103,10 @@ class EspNest : public Component {
   /// errors: the first at once, later ones as rate-limited summaries, with
   /// a warning status while they continue.
   void report_led_ring_();
+  /// Drains the panel's frame samples into the analyzer; publishes the
+  /// late-frame count when it changes and logs a warning for every window
+  /// with late frames, both at most once per FRAME_REPORT_INTERVAL_MS.
+  void report_frame_timing_();
 
   bool hw_mirror_x_{true};
   MqttBridge mqtt_bridge_;
@@ -128,6 +136,16 @@ class EspNest : public Component {
   int64_t led_write_error_at_ms_{0};
   /// The write-error warning status is set.
   bool led_write_warning_{false};
+  sensor::Sensor *late_frames_sensor_{nullptr};
+  /// Frame-timing analyzer (loopTask only); initialised in setup().
+  frame_timing_t frame_timing_{};
+  /// Late frames / dropped samples as last reported.
+  uint32_t reported_late_frames_{0};
+  uint32_t reported_frame_drops_{0};
+  /// The baseline was logged and the sensor's first state published.
+  bool frame_baseline_reported_{false};
+  /// When the frame timing was last reported (esp_timer ms).
+  int64_t frame_report_at_ms_{0};
 };
 
 }  // namespace esphome::esp_nest

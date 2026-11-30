@@ -14,7 +14,7 @@ BUILD   := build
 
 TESTS   := test_light_sync test_mqtt_payload test_fan_sync test_blinds_sync \
            test_input_fsm test_backlight_policy test_settings_word test_status_line \
-           test_status_handoff
+           test_status_handoff test_frame_timing
 BINS    := $(addprefix $(BUILD)/,$(TESTS))
 HEADERS := check.h $(wildcard $(MAIN)/*.h)
 

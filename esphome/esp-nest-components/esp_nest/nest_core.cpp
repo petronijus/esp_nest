@@ -12,6 +12,7 @@
 #include "freertos/task.h"
 
 #include "nest_c.h"
+#include "nest_panel.h"
 #include "nest_ui.h"
 
 namespace esphome::esp_nest {
@@ -99,6 +100,8 @@ static constexpr uint32_t LED_STACK_REPORT_DELAY_MS = 10000;
 static constexpr int64_t LED_ERROR_REPORT_INTERVAL_MS = 10000;
 /// The write-error warning status clears after this long without a new error.
 static constexpr int64_t LED_ERROR_CLEAR_MS = 10000;
+/// Late frames are published and logged at most this often.
+static constexpr int64_t FRAME_REPORT_INTERVAL_MS = 10000;
 
 /// The station's IPv4 address in host byte order (a.b.c.d = a<<24 | ... | d),
 /// 0 while there is none. Native "connected" meant "has an IP" (the
@@ -119,6 +122,7 @@ static uint32_t wifi_station_ipv4() {
 
 void EspNest::setup() {
   register_loop_task();
+  frame_timing_init(&this->frame_timing_, panel_late_frame_tolerance_us());
 
   s_ui_events = xQueueCreateStatic(UI_EVENT_QUEUE_DEPTH, sizeof(UiEvent), s_ui_event_queue_storage,
                                    &s_ui_event_queue_buf);
@@ -154,6 +158,7 @@ void EspNest::setup() {
 void EspNest::loop() {
   this->report_ui_state_();
   this->report_led_ring_();
+  this->report_frame_timing_();
 
   // Drain in order; every local change is handled exactly once.
   UiEvent event;
@@ -301,6 +306,50 @@ void EspNest::report_led_ring_() {
   }
 }
 
+void EspNest::report_frame_timing_() {
+  if (!panel_frame_timing_active())
+    return;
+  frame_sample_t sample;
+  while (panel_take_frame_sample(&sample))
+    frame_timing_feed(&this->frame_timing_, sample);
+  if (!this->frame_timing_.have_baseline)
+    return;
+
+  if (!this->frame_baseline_reported_) {
+    ESP_LOGI(TAG, "Frame timing: baseline %d us from VSYNC to the framebuffer wrap, late beyond +/-%d us",
+             static_cast<int>(this->frame_timing_.baseline_us), static_cast<int>(this->frame_timing_.tolerance_us));
+    if (this->late_frames_sensor_ != nullptr)
+      this->late_frames_sensor_->publish_state(0);
+    this->frame_baseline_reported_ = true;
+    this->frame_report_at_ms_ = esp_timer_get_time() / 1000;
+    return;
+  }
+
+  const int64_t now_ms = esp_timer_get_time() / 1000;
+  if (now_ms - this->frame_report_at_ms_ < FRAME_REPORT_INTERVAL_MS)
+    return;
+  const int64_t window_ms = now_ms - this->frame_report_at_ms_;
+  this->frame_report_at_ms_ = now_ms;
+
+  const int32_t max_dev_us = frame_timing_take_max_dev_us(&this->frame_timing_);
+  const uint32_t late = this->frame_timing_.late_frames;
+  if (late != this->reported_late_frames_) {
+    ESP_LOGW(TAG, "Display: %u late frame(s) in the last %d s (%u since boot), worst offset %d us off the %d us baseline",
+             static_cast<unsigned>(late - this->reported_late_frames_), static_cast<int>(window_ms / 1000),
+             static_cast<unsigned>(late), static_cast<int>(max_dev_us),
+             static_cast<int>(this->frame_timing_.baseline_us));
+    if (this->late_frames_sensor_ != nullptr)
+      this->late_frames_sensor_->publish_state(late);
+    this->reported_late_frames_ = late;
+  }
+  const uint32_t drops = panel_frame_samples_dropped();
+  if (drops != this->reported_frame_drops_) {
+    ESP_LOGW(TAG, "Frame timing: %u sample(s) dropped, the loop fell behind (%u since boot)",
+             static_cast<unsigned>(drops - this->reported_frame_drops_), static_cast<unsigned>(drops));
+    this->reported_frame_drops_ = drops;
+  }
+}
+
 void EspNest::dump_config() {
   ESP_LOGCONFIG(TAG,
                 "ESP Nest:\n"
@@ -320,6 +369,7 @@ void EspNest::dump_config() {
   LOG_NUMBER("  ", "Idle Timeout", this->idle_timeout_);
   ESP_LOGCONFIG(TAG, "    Restore value: %s", YESNO(this->idle_timeout_->restore_value()));
   LOG_SWITCH("  ", "LED Ring", this->led_ring_);
+  LOG_SENSOR("  ", "Display Late Frames", this->late_frames_sensor_);
   this->mqtt_bridge_.dump_config();
 }
 

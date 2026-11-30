@@ -1,5 +1,6 @@
 #include "nest_panel.h"
 
+#include <atomic>
 #include <cstring>
 
 #include "driver/spi_master.h"
@@ -11,6 +12,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "frame_timing.h"
 #include "nest_core.h"
 
 namespace esphome::esp_nest {
@@ -32,6 +34,17 @@ static constexpr int DATA_PINS[16] = {47, 41, 0,  42, 14,      // B0..B4
 static constexpr int SPI_CLOCK_HZ = 10 * 1000 * 1000;
 static constexpr int PIXEL_CLOCK_HZ = 15 * 1000 * 1000;
 static constexpr int BOUNCE_BUFFER_LINES = 10;
+static constexpr int HSYNC_PULSE = 10;
+static constexpr int HSYNC_BACK_PORCH = 10;
+static constexpr int HSYNC_FRONT_PORCH = 10;
+static constexpr int VSYNC_PULSE = 2;
+static constexpr int VSYNC_BACK_PORCH = 12;
+static constexpr int VSYNC_FRONT_PORCH = 14;
+/// Time the panel takes to scan out one bounce buffer (~340 us): a refill
+/// later than half of it is a late frame (frame_timing.h).
+static constexpr int32_t BOUNCE_PERIOD_US = static_cast<int32_t>(
+    int64_t{BOUNCE_BUFFER_LINES} * (PANEL_H_RES + HSYNC_PULSE + HSYNC_BACK_PORCH + HSYNC_FRONT_PORCH) * 1000000 /
+    PIXEL_CLOCK_HZ);
 
 /* ---- ST7701S commands ---- */
 static constexpr uint8_t CMD_SWRESET = 0x01;
@@ -165,6 +178,37 @@ static esp_err_t controller_init_over_spi(bool hw_mirror_x) {
   return err;
 }
 
+/* ---- Frame timing (frame_timing.h) ----
+ * Both callbacks run in the panel's interrupts (IRAM, CONFIG_LCD_RGB_ISR_
+ * IRAM_SAFE) and touch only the DRAM statics below. A 32-bit timestamp is
+ * read and written whole even if the two interrupts nest. */
+static frame_ring_t s_frame_ring;
+static volatile uint32_t s_last_wrap_us = 0;
+static volatile bool s_wrapped = false;
+static std::atomic<bool> s_frame_timing_on{false};
+
+static IRAM_ATTR bool on_frame_buf_complete(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t *, void *) {
+  s_last_wrap_us = static_cast<uint32_t>(esp_timer_get_time());
+  s_wrapped = true;
+  return false;
+}
+
+static IRAM_ATTR bool on_vsync(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t *, void *) {
+  const uint32_t now_us = static_cast<uint32_t>(esp_timer_get_time());
+  const bool wrapped = s_wrapped;
+  s_wrapped = false;
+  frame_ring_push(&s_frame_ring, frame_sample_t{wrapped, static_cast<int32_t>(now_us - s_last_wrap_us)});
+  return false;
+}
+
+bool panel_frame_timing_active() { return s_frame_timing_on.load(std::memory_order_acquire); }
+
+int32_t panel_late_frame_tolerance_us() { return BOUNCE_PERIOD_US / 2; }
+
+bool panel_take_frame_sample(frame_sample_t *out) { return frame_ring_pop(&s_frame_ring, out); }
+
+uint32_t panel_frame_samples_dropped() { return FRAME_TIMING_LOAD(s_frame_ring.dropped, relaxed); }
+
 static esp_err_t rgb_panel_init() {
   esp_lcd_rgb_panel_config_t cfg = {};
   cfg.data_width = 16;
@@ -179,12 +223,12 @@ static esp_err_t rgb_panel_init() {
   cfg.timings.pclk_hz = PIXEL_CLOCK_HZ;
   cfg.timings.h_res = PANEL_H_RES;
   cfg.timings.v_res = PANEL_V_RES;
-  cfg.timings.hsync_pulse_width = 10;
-  cfg.timings.hsync_back_porch = 10;
-  cfg.timings.hsync_front_porch = 10;
-  cfg.timings.vsync_pulse_width = 2;
-  cfg.timings.vsync_back_porch = 12;
-  cfg.timings.vsync_front_porch = 14;
+  cfg.timings.hsync_pulse_width = HSYNC_PULSE;
+  cfg.timings.hsync_back_porch = HSYNC_BACK_PORCH;
+  cfg.timings.hsync_front_porch = HSYNC_FRONT_PORCH;
+  cfg.timings.vsync_pulse_width = VSYNC_PULSE;
+  cfg.timings.vsync_back_porch = VSYNC_BACK_PORCH;
+  cfg.timings.vsync_front_porch = VSYNC_FRONT_PORCH;
   cfg.num_fbs = 1;
   cfg.bounce_buffer_size_px = BOUNCE_BUFFER_LINES * PANEL_H_RES;
   cfg.flags.fb_in_psram = 1;
@@ -198,6 +242,18 @@ static esp_err_t rgb_panel_init() {
   ESP_GOTO_ON_ERROR(esp_lcd_panel_init(panel), fail, TAG, "RGB panel init");
   ESP_GOTO_ON_ERROR(esp_lcd_rgb_panel_get_frame_buffer(panel, 1, &fb), fail, TAG, "frame buffer");
   s_fb = static_cast<uint16_t *>(fb);
+  {
+    // Diagnostics only: the panel works without them.
+    esp_lcd_rgb_panel_event_callbacks_t cbs = {};
+    cbs.on_vsync = on_vsync;
+    cbs.on_frame_buf_complete = on_frame_buf_complete;
+    const esp_err_t err = esp_lcd_rgb_panel_register_event_callbacks(panel, &cbs, nullptr);
+    if (err == ESP_OK) {
+      s_frame_timing_on.store(true, std::memory_order_release);
+    } else {
+      ESP_LOGW(TAG, "Frame timing callbacks: %s (late-frame diagnostics off)", esp_err_to_name(err));
+    }
+  }
   return ESP_OK;
 
 fail:

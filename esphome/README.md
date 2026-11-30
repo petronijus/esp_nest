@@ -1,7 +1,7 @@
 # ESP Nest on ESPHome
 
 ESP Nest is moving from the native ESP-IDF firmware (`main/`) to ESPHome
-2026.9.1. ESPHome provides WiFi, the native API, OTA, safe mode, the web
+2026.11.1. ESPHome provides WiFi, the native API, OTA, safe mode, the web
 server and the diagnostic entities; the `esp_nest` external component keeps
 the display pipeline, the UI and the device logic. The full design, the
 decisions and the step plan are in
@@ -27,12 +27,12 @@ Component modules so far:
 | `nest_ui_task` | nest_ui | LVGL lifecycle and loop (core 1, prio 5, 16 KB internal stack): `ui_process_pending()` then `lv_timer_handler()`; one 80-line draw buffer, LVGL allocator and log forwarding; DEBUG render statistics while the screen is being redrawn, and the optional render benchmark (see *Rendering performance*). |
 | `nest_ui.c` | nest_ui (+ atomic getters / pending setters from any task) | The UI: port of `main/ui.c` to LVGL 9.6 (four menu pages, brightness / fan / blinds / sound detail screens). Cross-task state is C11 atomics; values from outside are applied without a change notification (anti-loop rule). |
 | `nest_input` | nest_ui | Encoder (PCNT, accumulating across the 16-bit hardware range) + button (raw GPIO 3); LVGL indev read every 33 ms (native cadence) → `input_fsm` → `ui_encoder_*` + `backlight_update`. |
-| `nest_panel` | nest_ui | ST7701S init over 9-bit SPI (software reset + explicit SDIR), RGB panel (one PSRAM framebuffer, 10-line bounce buffers), 180° flush (timed for the render statistics). |
+| `nest_panel` | nest_ui (+ two IRAM ISR callbacks) | ST7701S init over 9-bit SPI (software reset + explicit SDIR), RGB panel (one PSRAM framebuffer, 10-line bounce buffers), 180° flush (timed for the render statistics); one frame-timing sample per VSYNC into a lock-free ring for `nest_core` (see *Display late frames*). |
 | `nest_backlight` | nest_ui | LEDC PWM + fade, driven by `backlight_policy`. |
 | `nest_led_ring` | nest_led | 13× WS2812 on GPIO 4 via `espressif/led_strip` 3.0.3 (RMT 10 MHz, no DMA); task on core 0 (prio 3, 3 KB), which creates the strip so the RMT interrupt stays on core 0 as in native. `main/led_ring.c` logic: 20 ms tick, 3 s breathing at 5–45 % in the page colour, Lights detail tracks the brightness, 600 ms long-press feedback (swell on / double blink off). Inputs are atomics only: the UI's page / detail / brightness, the enabled flag, and the feedback word written by the UI's `ui_led_feedback()` hook (implemented here). Never logs; `nest_core` reports for it. |
 | `nest_c.h` | caller's | The component's C interface, implemented in `nest_core`. `NEST_LOGE/W/I/D` log through the ESPHome logger and are gated at compile time by `ESPHOME_LOG_LEVEL` (the `logger:` level), the same as the C++ `ESP_LOGx`. C files must use them and never IDF's `ESP_LOGx`: in a `.c` file those go to the IDF log, whose level (`esp32: framework: log_level`, default ERROR) compiles out everything below an error. Also `NEST_C_ASSERT_UI_TASK()` / `nest_on_ui_task()`, the C form of the UI-task assertion. |
 | `nest_lv_assert` | caller's | LVGL's assert handler (via `CONFIG_LV_ASSERT_CUSTOM_INCLUDE`): prints the location on the console and aborts, instead of LVGL's default endless loop on `nest_ui`. |
-| `light_sync`, `mqtt_payload`, `fan_sync`, `blinds_sync`, `input_fsm`, `backlight_policy`, `settings_word`, `status_line`, `status_handoff` | caller's | Pure C, host-tested in `test/host/`. |
+| `light_sync`, `mqtt_payload`, `fan_sync`, `blinds_sync`, `input_fsm`, `backlight_policy`, `settings_word`, `status_line`, `status_handoff`, `frame_timing` | caller's | Pure C, host-tested in `test/host/`. |
 
 Threading rule: LVGL and LEDC run only on `nest_ui`, ESPHome APIs only on
 loopTask; `NEST_ASSERT_UI_TASK()` / `NEST_ASSERT_LOOP_TASK()` (C++) and
@@ -41,7 +41,7 @@ loopTask; `NEST_ASSERT_UI_TASK()` / `NEST_ASSERT_LOOP_TASK()` (C++) and
 ## Building
 
 ```bash
-uv tool install esphome==2026.9.1        # same version as the HA Device Builder
+uv tool install esphome==2026.11.1       # same version as the HA Device Builder
 esphome config  esphome/esp-nest-dev.yaml
 esphome compile esphome/esp-nest-dev.yaml  # -> esphome/.esphome/build/esp-nest/build/firmware.ota.bin
 ```
@@ -102,7 +102,7 @@ to the native firmware, guarded by basic auth.
 |---|---|
 | `secrets` | No `*secrets.yaml` / `*secrets.defaults` is tracked, or would be added by `git add -A`. A committed `esphome/secrets.yaml` would also shadow Home Assistant's secrets for the remote package. |
 | `host` | `make -C test/host run`: the pure C modules. |
-| `esphome` | `esphome config` of `esp-nest.yaml` (dummy secrets built from `secrets.example.yaml`) and of `esp-nest-dev.yaml` (working tree, real secrets, private substitutions; the real `esphome/secrets.yaml` must carry every name of `secrets.example.yaml`); the blinds label validator's rejections (`esphome -s blinds_label_… config` with an unsupported glyph, a whitespace-only label and a leading space must each fail with the validator's message); `esphome compile esp-nest.yaml`; `partition-table.bin` sha256 `81104acc…6830`. Requires exactly ESPHome 2026.9.1. |
+| `esphome` | `esphome config` of `esp-nest.yaml` (dummy secrets built from `secrets.example.yaml`) and of `esp-nest-dev.yaml` (working tree, real secrets, private substitutions; the real `esphome/secrets.yaml` must carry every name of `secrets.example.yaml`); the blinds label validator's rejections (`esphome -s blinds_label_… config` with an unsupported glyph, a whitespace-only label and a leading space must each fail with the validator's message); `esphome compile esp-nest.yaml`; `partition-table.bin` sha256 `81104acc…6830`. Requires exactly ESPHome 2026.11.1. |
 | `smoke` | `example-device.yaml` in an empty Home-Assistant-like directory with dummy secrets, its `github://` package swapped for a `file://` clone of the tree: `esphome config` must pass, and `partitions.csv` and the `esp_nest` component must resolve inside the clone (`.esphome/packages/<hash>/`). |
 | `native` | The native firmware: `idf.py build` in the `espressif/idf:v5.5.3` container (Docker, or Podman; override with `CONTAINER_ENGINE`), as the invoking user, with the same `partition-table.bin` sha256 gate. |
 
@@ -204,6 +204,36 @@ default priority. `esp_nest` changes both on review findings: LVGL allocates
 from PSRAM first (ESPHome's `malloc` is internal-only) and its draw threads
 run at priority 1 so they cannot starve loopTask. Step 13 of the plan
 re-measures fps and memory with the real UI.
+
+## Display late frames (diagnostic, 2026-11-30)
+
+A jumping or shifted picture on this board is the RGB stream falling behind:
+the esp_lcd driver refills its two internal-RAM bounce buffers from the
+PSRAM framebuffer in the GDMA EOF interrupt, one 10-line buffer (~340 µs of
+scan-out) at a time. A refill that runs late sends stale lines for that
+frame; a missed EOF shifts the stream by a whole buffer until the driver
+resynchronises it at a later VSYNC. Neither is visible in the logs on its
+own, and a reboot wipes the evidence.
+
+So `nest_panel` registers two IRAM callbacks: `on_frame_buf_complete` (the
+refill that wraps the framebuffer, a fixed point of every frame) and
+`on_vsync`. Their distance is the same every frame while the stream is on
+time. `frame_timing` (pure C, host-tested) learns it as the median of the
+first 16 frames and counts a frame as late when it is off by more than half
+a bounce period (170 µs), or when no wrap happened since the previous VSYNC.
+The baseline is never re-learned: a stream stuck out of phase is the fault
+itself and keeps counting (~58 per second).
+
+- **`Display Late Frames`** (diagnostic sensor, `total_increasing`, since
+  boot): published when it changes, at most every 10 s. Its history in Home
+  Assistant shows when the picture misbehaved, even after a reboot.
+- **Log:** `Frame timing: baseline … us` once at start-up, then a warning per
+  10 s window with late frames (count, worst deviation from the baseline).
+
+It samples one refill of the 48 per frame (the wrapping one) plus the VSYNC
+interrupt itself, so a short stall that hits only another refill goes
+uncounted: the sensor is a lower bound, a zero is not proof of a clean
+picture.
 
 ## Rendering performance (2026-10-11)
 

@@ -5,6 +5,8 @@
 #include "esp_err.h"
 #include "lvgl.h"
 
+#include "frame_timing.h"
+
 namespace esphome::esp_nest {
 
 /*
@@ -37,5 +39,18 @@ esp_err_t panel_init(bool hw_mirror_x);
 /// Microseconds spent in panel_flush_cb since the last call (nest_ui only).
 int64_t panel_take_flush_time_us();
 void panel_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map);
+
+/*
+ * Frame timing diagnostics (frame_timing.h): one sample per frame, taken in
+ * the panel's VSYNC interrupt. Consumer: loopTask only (single consumer).
+ */
+/// The callbacks are registered and samples are flowing (any task).
+bool panel_frame_timing_active();
+/// Half a bounce-buffer scan-out period: the late-frame threshold.
+int32_t panel_late_frame_tolerance_us();
+/// Takes the oldest unread frame sample; false when there is none.
+bool panel_take_frame_sample(frame_sample_t *out);
+/// Samples lost to a full ring (the consumer fell more than ~1 s behind).
+uint32_t panel_frame_samples_dropped();
 
 }  // namespace esphome::esp_nest
