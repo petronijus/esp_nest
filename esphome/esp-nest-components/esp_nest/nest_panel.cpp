@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstring>
 
+#include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_check.h"
 #include "esp_lcd_panel_ops.h"
@@ -150,6 +151,32 @@ static esp_err_t send_init_sequence(spi_device_handle_t spi, bool hw_mirror_x) {
   return ESP_OK;
 }
 
+/// Drives the controller's SPI chip select high (inactive) for good.
+///
+/// SPI CLK and MOSI are RGB data bits B0 / B1 once the panel streams, so
+/// they toggle at the pixel clock all the time. Releasing the bus leaves
+/// CS as an input with only the weak internal pull-up (spi_bus_remove_device
+/// -> gpio_reset_pin); a glitch coupled onto it from the neighbouring data
+/// lines selects the ST7701S, which then takes pixel data for 9-bit
+/// commands and rewrites its own registers: bands of stale, shifted or
+/// vertically mirrored lines that come and go with the picture, and that
+/// an MCU restart cures only until the next glitch. Espressif's 3-wire SPI
+/// panel IO for these shared-pin panels keeps CS inactive for the same
+/// reason (esp_lcd_panel_io_3wire_spi: flags.del_keep_cs_inactive).
+///
+/// The level is set before the direction, so the pin never drives low.
+static esp_err_t hold_cs_inactive() {
+  ESP_RETURN_ON_ERROR(gpio_set_level(static_cast<gpio_num_t>(PIN_SPI_CS), 1), TAG, "CS level");
+  gpio_config_t cs = {};
+  cs.pin_bit_mask = 1ULL << PIN_SPI_CS;
+  cs.mode = GPIO_MODE_OUTPUT;
+  cs.pull_up_en = GPIO_PULLUP_ENABLE;
+  cs.pull_down_en = GPIO_PULLDOWN_DISABLE;
+  cs.intr_type = GPIO_INTR_DISABLE;
+  ESP_RETURN_ON_ERROR(gpio_config(&cs), TAG, "CS output");
+  return gpio_set_level(static_cast<gpio_num_t>(PIN_SPI_CS), 1);
+}
+
 static esp_err_t controller_init_over_spi(bool hw_mirror_x) {
   spi_bus_config_t bus = {};
   bus.sclk_io_num = PIN_SPI_CLK;
@@ -175,7 +202,8 @@ static esp_err_t controller_init_over_spi(bool hw_mirror_x) {
   }
   // The init pins double as RGB data pins: always release the bus.
   spi_bus_free(SPI2_HOST);
-  return err;
+  const esp_err_t cs_err = hold_cs_inactive();
+  return err != ESP_OK ? err : cs_err;
 }
 
 /* ---- Frame timing (frame_timing.h) ----

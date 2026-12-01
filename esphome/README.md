@@ -136,6 +136,23 @@ software reset (`0x01`) and writes SDIR explicitly in both rotation modes.
 The native firmware (`main/screen.c@v2.0.1`) did neither, so it would have
 shown a mirrored image after a firmware that set SDIR.
 
+## Gotcha found on hardware: the SPI chip select must stay high
+
+The ST7701S init pins are shared: SPI CLK and MOSI become RGB data bits B0 /
+B1 the moment the panel streams, so they toggle at the pixel clock forever.
+Releasing the SPI bus used to leave the chip select (GPIO 21) as an input
+with only the weak internal pull-up. A glitch coupled onto it from the data
+lines selected the controller, which then read pixel data as 9-bit commands
+and rewrote its own registers. Seen on the device in 2026-11/12 as a band of
+stripes at the top of the screen (the end of each scan) that grew, moved
+and blinked, with fragments of the picture repeated and vertically mirrored
+in it; an MCU restart fixed it only until the next glitch, and the
+late-frame counter stayed at 0 because the RGB stream itself was on time.
+Since v4.0.1 `nest_panel` drives CS high as an output after the init, as
+Espressif's own 3-wire SPI panel IO does for these panels
+(`flags.del_keep_cs_inactive`). The native v2.0.1 firmware had the same
+latent fault.
+
 ## Feasibility spike (2026-10-10)
 
 Two throwaway ESPHome 2026.9.1 builds decided how ESP Nest moves to ESPHome.
