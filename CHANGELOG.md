@@ -6,6 +6,15 @@ All notable changes to ESP Nest. Format follows
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-02
+
+### Fixed
+- Stripes at the top of the screen that grew, moved and blinked, with parts
+  of the picture repeated and mirrored in them. The display controller's
+  chip select was left floating after start-up, so the display could take
+  picture data for commands and scramble its own settings; it is now held
+  inactive for good
+
 ## [4.0.0] - 2026-12-01
 
 The ESPHome build has run the knob since 2026-10-11 without a crash, so the
