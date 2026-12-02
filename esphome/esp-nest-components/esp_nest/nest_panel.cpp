@@ -33,7 +33,7 @@ static constexpr int DATA_PINS[16] = {47, 41, 0,  42, 14,      // B0..B4
                                       10, 16, 9,  15, 46};     // R0..R4
 
 static constexpr int SPI_CLOCK_HZ = 10 * 1000 * 1000;
-static constexpr int PIXEL_CLOCK_HZ = 15 * 1000 * 1000;
+static constexpr int PIXEL_CLOCK_HZ = 12 * 1000 * 1000;  // EXPERIMENT: 15 MHz -> 12 MHz (stripes test)
 static constexpr int BOUNCE_BUFFER_LINES = 10;
 static constexpr int HSYNC_PULSE = 10;
 static constexpr int HSYNC_BACK_PORCH = 10;
